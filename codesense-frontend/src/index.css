@@ -1,0 +1,341 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "Inter", "Segoe UI Variable Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Code", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  --animate-progress: progress-slide 1.5s ease-in-out infinite;
+  --animate-fade-in-up: fade-in-up 0.28s ease-out both;
+  --animate-thinking-dot: thinking-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes thinking-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background-color: rgb(99 102 241 / 0.35);
+    color: #fff;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3f3f46 transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: #3f3f46;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #52525b;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* ---------- Markdown typography (MarkdownRenderer) ---------- */
+  .markdown-body {
+    @apply text-[15px] leading-7 text-zinc-200;
+    overflow-wrap: break-word;
+  }
+
+  .markdown-body > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-body > :last-child {
+    margin-bottom: 0;
+  }
+
+  .markdown-body p {
+    @apply my-3;
+  }
+
+  .markdown-body h1 {
+    @apply mt-6 mb-3 text-xl font-semibold tracking-tight text-zinc-50;
+  }
+
+  .markdown-body h2 {
+    @apply mt-6 mb-3 text-lg font-semibold tracking-tight text-zinc-50;
+  }
+
+  .markdown-body h3 {
+    @apply mt-5 mb-2 text-base font-semibold text-zinc-100;
+  }
+
+  .markdown-body h4,
+  .markdown-body h5,
+  .markdown-body h6 {
+    @apply mt-4 mb-2 text-sm font-semibold text-zinc-100;
+  }
+
+  .markdown-body ul {
+    @apply my-3 list-disc space-y-1.5 pl-5 marker:text-zinc-500;
+  }
+
+  .markdown-body ol {
+    @apply my-3 list-decimal space-y-1.5 pl-5 marker:text-zinc-500;
+  }
+
+  .markdown-body li > p {
+    @apply my-1;
+  }
+
+  .markdown-body li > ul,
+  .markdown-body li > ol {
+    @apply my-1.5;
+  }
+
+  .markdown-body li:has(> input[type="checkbox"]) {
+    @apply -ml-5 list-none;
+  }
+
+  .markdown-body input[type="checkbox"] {
+    @apply mr-1.5 accent-indigo-500;
+  }
+
+  .markdown-body strong {
+    @apply font-semibold text-zinc-50;
+  }
+
+  .markdown-body em {
+    @apply italic;
+  }
+
+  .markdown-body del {
+    @apply text-zinc-400 line-through;
+  }
+
+  .markdown-body a {
+    @apply font-medium text-indigo-300 underline decoration-indigo-400/40 underline-offset-2 transition hover:text-indigo-200 hover:decoration-indigo-300;
+  }
+
+  .markdown-body blockquote {
+    @apply my-4 rounded-r-lg border-l-2 border-indigo-500/60 bg-zinc-900/50 py-2 pr-3 pl-4 text-zinc-300 italic;
+  }
+
+  .markdown-body blockquote > :first-child {
+    margin-top: 0;
+  }
+
+  .markdown-body blockquote > :last-child {
+    margin-bottom: 0;
+  }
+
+  .markdown-body hr {
+    @apply my-6 border-zinc-800;
+  }
+
+  .markdown-body img {
+    @apply my-4 max-w-full rounded-lg border border-zinc-800;
+  }
+
+  /* Inline code pills (file path citations, symbol names, …) */
+  .markdown-inline-code {
+    @apply rounded-md border border-zinc-700/60 bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[0.82em] font-medium text-indigo-200;
+    overflow-wrap: anywhere;
+  }
+
+  /* GFM tables */
+  .markdown-table-wrap {
+    @apply my-4 overflow-x-auto rounded-xl border border-zinc-800;
+  }
+
+  .markdown-body table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .markdown-body thead {
+    @apply bg-zinc-900/80;
+  }
+
+  .markdown-body th {
+    @apply border-b border-zinc-800 px-3.5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap text-zinc-300;
+  }
+
+  .markdown-body td {
+    @apply border-b border-zinc-800/70 px-3.5 py-2.5 align-top text-zinc-300;
+  }
+
+  .markdown-body tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .markdown-body tbody tr:hover {
+    @apply bg-zinc-900/40;
+  }
+
+  .code-scroll {
+    scrollbar-width: thin;
+  }
+}
+
+/* ---------- highlight.js theme tuned for the zinc / indigo / emerald palette ---------- */
+.hljs {
+  color: #d4d4d8;
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #71717a;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-formula,
+.hljs-meta .hljs-keyword {
+  color: #c4b5fd;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-section,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: #93c5fd;
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-class .hljs-title {
+  color: #67e8f9;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta .hljs-string {
+  color: #86efac;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: #fcd34d;
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable {
+  color: #f0abfc;
+}
+
+.hljs-property,
+.hljs-template-tag {
+  color: #7dd3fc;
+}
+
+.hljs-meta,
+.hljs-punctuation,
+.hljs-operator {
+  color: #a1a1aa;
+}
+
+.hljs-tag {
+  color: #a1a1aa;
+}
+
+.hljs-tag .hljs-name {
+  color: #f0abfc;
+}
+
+.hljs-tag .hljs-attr {
+  color: #93c5fd;
+}
+
+.hljs-deletion {
+  color: #fca5a5;
+  background-color: rgb(248 113 113 / 0.08);
+}
+
+.hljs-addition {
+  background-color: rgb(74 222 128 / 0.08);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
+
+.hljs-link {
+  text-decoration: underline;
+}
