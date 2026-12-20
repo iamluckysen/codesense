@@ -2,20 +2,43 @@ import { useCallback, useMemo, useState } from "react";
 import { indexRepository } from "./api/codesenseApi";
 import { ChatHeader } from "./components/ChatHeader";
 import { ChatInput } from "./components/ChatInput";
+import { DeleteRepoModal } from "./components/DeleteRepoModal";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { MessageList } from "./components/MessageList";
 import { Sidebar } from "./components/Sidebar";
 import { useChatSession } from "./hooks/useChatSession";
 import { useRepositories } from "./hooks/useRepositories";
+import { useSidebarLayout } from "./hooks/useSidebarLayout";
 import { useTheme } from "./hooks/useTheme";
 import { getUnavailableReason } from "./lib/repository";
 import type { RepositoryInfo } from "./types/api";
 
 export default function App() {
-  const { repositories, isLoading, loadError, refresh, dismissLoadError } = useRepositories();
+  const {
+    repositories,
+    isLoading,
+    loadError,
+    refresh,
+    dismissLoadError,
+    deletingRepoName,
+    deleteError,
+    deleteRepository,
+    dismissDeleteError,
+  } = useRepositories();
   const { theme, toggleTheme } = useTheme();
+  const {
+    width: sidebarWidth,
+    collapsed: sidebarCollapsed,
+    isDesktop,
+    isResizing: isResizingSidebar,
+    startResize: startSidebarResize,
+    adjustWidth: adjustSidebarWidth,
+    collapseSidebar,
+    expandSidebar,
+  } = useSidebarLayout();
   const [selectedRepoName, setSelectedRepoName] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [repoPendingDelete, setRepoPendingDelete] = useState<RepositoryInfo | null>(null);
 
   // The active repository is derived on every render, so it can never point at
   // a repository that disappeared or stopped being READY after a refresh:
@@ -90,6 +113,53 @@ export default function App() {
     reloadHistory();
   }, [reloadHistory]);
 
+  const handleRequestDeleteRepo = useCallback((repo: RepositoryInfo) => {
+    setRepoPendingDelete(repo);
+  }, []);
+
+  const handleCancelDeleteRepo = useCallback(() => {
+    if (deletingRepoName !== null) return;
+    setRepoPendingDelete(null);
+  }, [deletingRepoName]);
+
+  const handleConfirmDeleteRepo = useCallback(async () => {
+    if (!repoPendingDelete) return;
+    const target = repoPendingDelete;
+    const targetIndex = repositories.findIndex((repo) => repo.repoName === target.repoName);
+    const orderedAfter =
+      targetIndex >= 0
+        ? [...repositories.slice(targetIndex + 1), ...repositories.slice(0, targetIndex)]
+        : repositories;
+    const nextReady =
+      orderedAfter.find((repo) => repo.repoName !== target.repoName && repo.status === "READY") ??
+      null;
+    const wasActive = activeRepoName === target.repoName;
+    const wasSelected = selectedRepoName === target.repoName;
+
+    const succeeded = await deleteRepository(target.repoName);
+    if (!succeeded) {
+      setRepoPendingDelete(null);
+      return;
+    }
+
+    if (wasActive) {
+      // Select the next READY repo (its chat history loads automatically) or
+      // reset to the empty state when no READY repositories remain.
+      setSelectedRepoName(nextReady ? nextReady.repoName : null);
+    } else if (wasSelected) {
+      // The deleted repo was selected but not active (e.g. still indexing);
+      // clear the stale selection so the active fallback stays in charge.
+      setSelectedRepoName(null);
+    }
+    setRepoPendingDelete(null);
+  }, [
+    repoPendingDelete,
+    repositories,
+    activeRepoName,
+    selectedRepoName,
+    deleteRepository,
+  ]);
+
   const handleIndexRepository = useCallback(
     async (githubUrl: string): Promise<RepositoryInfo> => {
       try {
@@ -142,6 +212,7 @@ export default function App() {
   const isBackendOffline = loadError !== null && repositories.length === 0;
   const showChatBanner = chatError !== null;
   const showLoadBanner = loadError !== null;
+  const showDeleteBanner = deleteError !== null;
   const isLoadingHistory = isLoadingSessions || isLoadingMessages;
 
   return (
@@ -149,12 +220,21 @@ export default function App() {
       <Sidebar
         isOpen={sidebarOpen}
         onClose={closeSidebar}
+        collapsed={sidebarCollapsed}
+        isDesktop={isDesktop}
+        width={sidebarWidth}
+        isResizing={isResizingSidebar}
+        onCollapse={collapseSidebar}
+        onResizeStart={startSidebarResize}
+        onResizeBy={adjustSidebarWidth}
         repositories={repositories}
         isLoadingRepositories={isLoading}
         loadError={loadError}
         onRetryLoad={handleRetryRepositories}
         selectedRepoName={activeRepoName}
         onSelectRepo={handleSelectRepo}
+        onRequestDeleteRepo={handleRequestDeleteRepo}
+        deletingRepoName={deletingRepoName}
         onIndex={handleIndexRepository}
         onNewChat={handleNewChat}
         sessions={sessions}
@@ -173,11 +253,13 @@ export default function App() {
           chatId={chatId}
           theme={theme}
           onToggleTheme={toggleTheme}
+          sidebarCollapsed={sidebarCollapsed}
+          onExpandSidebar={expandSidebar}
           onOpenSidebar={openSidebar}
           onNewChat={handleNewChat}
         />
 
-        {(showLoadBanner || showChatBanner) && (
+        {(showLoadBanner || showChatBanner || showDeleteBanner) && (
           <div className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-4 pt-3 sm:px-6">
             {showLoadBanner && loadError && (
               <ErrorBanner
@@ -195,6 +277,13 @@ export default function App() {
                 onDismiss={dismissError}
                 onRetry={canRetry ? handleRetryChat : undefined}
                 retrying={isSending}
+              />
+            )}
+            {showDeleteBanner && deleteError && (
+              <ErrorBanner
+                title="Couldn't delete repository"
+                message={deleteError.message}
+                onDismiss={dismissDeleteError}
               />
             )}
           </div>
@@ -221,6 +310,15 @@ export default function App() {
           unavailableReason={unavailableReason}
         />
       </div>
+
+      {repoPendingDelete && (
+        <DeleteRepoModal
+          repoName={repoPendingDelete.repoName}
+          isDeleting={deletingRepoName !== null}
+          onCancel={handleCancelDeleteRepo}
+          onConfirm={handleConfirmDeleteRepo}
+        />
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   FolderGit2,
   Menu,
   Moon,
+  PanelLeftOpen,
   SquarePen,
   Sun,
 } from "lucide-react";
@@ -18,6 +19,9 @@ interface ChatHeaderProps {
   chatId: string;
   theme: Theme;
   onToggleTheme: () => void;
+  /** True when the desktop sidebar is collapsed, showing the expand button. */
+  sidebarCollapsed: boolean;
+  onExpandSidebar: () => void;
   onOpenSidebar: () => void;
   onNewChat: () => void;
 }
@@ -34,6 +38,8 @@ export function ChatHeader({
   chatId,
   theme,
   onToggleTheme,
+  sidebarCollapsed,
+  onExpandSidebar,
   onOpenSidebar,
   onNewChat,
 }: ChatHeaderProps) {
@@ -44,10 +50,23 @@ export function ChatHeader({
   return (
     <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white/80 px-3 backdrop-blur-md sm:px-5 dark:border-zinc-800/80 dark:bg-zinc-950/75">
       <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={onExpandSidebar}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            className={`${iconButtonClasses} hidden shrink-0 lg:inline-flex`}
+          >
+            <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenSidebar}
           aria-label="Open sidebar"
+          title="Open sidebar"
           className={`${iconButtonClasses} shrink-0 lg:hidden`}
         >
           <Menu className="h-5 w-5" aria-hidden="true" />

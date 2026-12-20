@@ -32,10 +32,8 @@ export function indexRepository(githubUrl: string): Promise<RepositoryInfo> {
 }
 
 /**
- * GET /api/chat?repoName=&question=&chatId=
- *
- * Kept isolated on purpose: if the backend later switches /api/chat to POST
- * (or streaming), only this function needs to change.
+ * POST /api/chat — asks a question about an indexed repository.
+ * The chatId is the backend's conversation-memory key.
  */
 export function sendChatMessage(
   repoName: string,
@@ -43,15 +41,22 @@ export function sendChatMessage(
   chatId: string,
   signal?: AbortSignal,
 ): Promise<ChatResponse> {
-  const params = new URLSearchParams({
-    repoName,
-    question,
-    chatId,
-  });
-  return apiRequest<ChatResponse>(`/api/chat?${params.toString()}`, {
-    method: "GET",
+  return apiRequest<ChatResponse>("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: { repoName, question, chatId },
     signal,
   });
+}
+
+/**
+ * DELETE /api/repos/{repoName} — permanently removes a repository along with
+ * its indexed chunks and saved chat history. Backend responds with 204.
+ */
+export function deleteRepository(repoName: string): Promise<void> {
+  return apiRequest<void>(`/api/repos/${encodeURIComponent(repoName)}`, {
+    method: "DELETE",
+  }).then(() => undefined);
 }
 
 /** GET /api/chat/sessions?repoName= — persisted chat sessions, newest first. */

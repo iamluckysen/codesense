@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toApiError, type ApiError } from "../api/client";
-import { getRepositories } from "../api/codesenseApi";
+import { deleteRepository as deleteRepositoryRequest, getRepositories } from "../api/codesenseApi";
 import type { RepositoryInfo } from "../types/api";
 
 export interface UseRepositoriesResult {
@@ -12,6 +12,13 @@ export interface UseRepositoriesResult {
   /** Re-fetches GET /api/repos. Never throws; errors surface via `loadError`. */
   refresh: () => Promise<void>;
   dismissLoadError: () => void;
+  /** Repo currently being deleted, if any. */
+  deletingRepoName: string | null;
+  /** Error from the most recent delete request, if it failed. */
+  deleteError: ApiError | null;
+  /** Deletes a repository; resolves true on success, false on error (see `deleteError`). */
+  deleteRepository: (repoName: string) => Promise<boolean>;
+  dismissDeleteError: () => void;
 }
 
 /**
@@ -23,6 +30,8 @@ export function useRepositories(): UseRepositoriesResult {
   // Starts true because the initial fetch kicks off as soon as the app mounts.
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
+  const [deletingRepoName, setDeletingRepoName] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null);
 
   // Monotonic id so an older, slower response can never overwrite a newer one.
   const requestIdRef = useRef(0);
@@ -60,6 +69,25 @@ export function useRepositories(): UseRepositoriesResult {
     setLoadError(null);
   }, []);
 
+  const deleteRepository = useCallback(async (repoName: string): Promise<boolean> => {
+    setDeletingRepoName(repoName);
+    setDeleteError(null);
+    try {
+      await deleteRepositoryRequest(repoName);
+      setRepositories((previous) => previous.filter((repo) => repo.repoName !== repoName));
+      return true;
+    } catch (error) {
+      setDeleteError(toApiError(error));
+      return false;
+    } finally {
+      setDeletingRepoName((current) => (current === repoName ? null : current));
+    }
+  }, []);
+
+  const dismissDeleteError = useCallback(() => {
+    setDeleteError(null);
+  }, []);
+
   useEffect(() => {
     // Initial data fetch on mount. `isLoading` already starts as true, and
     // state is only updated once the request settles (never synchronously).
@@ -71,5 +99,15 @@ export function useRepositories(): UseRepositoriesResult {
     };
   }, [fetchRepositories]);
 
-  return { repositories, isLoading, loadError, refresh, dismissLoadError };
+  return {
+    repositories,
+    isLoading,
+    loadError,
+    refresh,
+    dismissLoadError,
+    deletingRepoName,
+    deleteError,
+    deleteRepository,
+    dismissDeleteError,
+  };
 }

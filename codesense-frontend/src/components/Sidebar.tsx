@@ -1,16 +1,22 @@
 import {
   BookMarked,
   FolderGit2,
+  Loader2,
   MessageSquare,
+  PanelLeftClose,
   Plus,
   RefreshCw,
   Trash2,
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { API_BASE_URL } from "../api/client";
 import type { ApiError } from "../api/client";
+import {
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from "../hooks/useSidebarLayout";
 import { cn } from "../lib/cn";
 import { formatDateTime, formatRelativeTime } from "../lib/format";
 import { formatRepoSlug } from "../lib/github";
@@ -22,15 +28,25 @@ import { Logo } from "./Logo";
 import { StatusBadge } from "./StatusBadge";
 
 interface SidebarProps {
-  /** Mobile drawer state. On lg+ screens the sidebar is always visible. */
+  /** Mobile drawer state. On lg+ screens the sidebar is inline and controlled by `collapsed`. */
   isOpen: boolean;
   onClose: () => void;
+  /** Desktop layout state: width (px), collapsed flag, and resize handlers. */
+  collapsed: boolean;
+  isDesktop: boolean;
+  width: number;
+  isResizing: boolean;
+  onCollapse: () => void;
+  onResizeStart: (event: ReactMouseEvent<HTMLElement>) => void;
+  onResizeBy: (delta: number) => void;
   repositories: RepositoryInfo[];
   isLoadingRepositories: boolean;
   loadError: ApiError | null;
   onRetryLoad: () => void;
   selectedRepoName: string | null;
   onSelectRepo: (repo: RepositoryInfo) => void;
+  onRequestDeleteRepo: (repo: RepositoryInfo) => void;
+  deletingRepoName: string | null;
   onIndex: (githubUrl: string) => Promise<RepositoryInfo>;
   onNewChat: () => void;
   /** Persisted chats for the selected repository. */
@@ -47,11 +63,15 @@ interface SidebarProps {
 function RepositoryRow({
   repo,
   isSelected,
+  isDeleting,
   onSelect,
+  onDelete,
 }: {
   repo: RepositoryInfo;
   isSelected: boolean;
+  isDeleting: boolean;
   onSelect: (repo: RepositoryInfo) => void;
+  onDelete: (repo: RepositoryInfo) => void;
 }) {
   const isReady = repo.status === "READY";
   const unavailableReason = getUnavailableReason(repo.status);
@@ -64,7 +84,7 @@ function RepositoryRow({
     : (unavailableReason ?? "Chat is unavailable for this repository.");
 
   return (
-    <li>
+    <li className="group relative">
       <button
         type="button"
         onClick={() => {
@@ -74,7 +94,7 @@ function RepositoryRow({
         aria-current={isSelected ? "true" : undefined}
         title={tooltip}
         className={cn(
-          "group flex w-full items-start gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60",
+          "flex w-full items-start gap-2.5 rounded-xl border py-2.5 pr-9 pl-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60",
           isSelected
             ? "border-indigo-300 bg-indigo-50 shadow-sm shadow-indigo-100/60 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] dark:shadow-none"
             : isReady
@@ -119,6 +139,24 @@ function RepositoryRow({
               : getUnavailableSummary(repo.status)}
           </span>
         </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(repo);
+        }}
+        disabled={isDeleting}
+        aria-label={`Delete repository ${repo.repoName}`}
+        title="Delete repository"
+        className="absolute top-2 right-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 disabled:cursor-wait group-hover:opacity-100 group-focus-within:opacity-100 dark:text-zinc-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+      >
+        {isDeleting ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
       </button>
     </li>
   );
@@ -234,18 +272,27 @@ function ChatListSkeleton() {
 
 /**
  * Left navigation: brand, repositories (indexing form + repo list with status
- * badges), and persisted chat history for the selected repository.
- * Fixed on desktop, collapsible off-canvas drawer on smaller screens.
+ * badges and delete actions), and persisted chat history for the selected
+ * repository. Resizable/collapsible on desktop, slide-over drawer on mobile.
  */
 export function Sidebar({
   isOpen,
   onClose,
+  collapsed,
+  isDesktop,
+  width,
+  isResizing,
+  onCollapse,
+  onResizeStart,
+  onResizeBy,
   repositories,
   isLoadingRepositories,
   loadError,
   onRetryLoad,
   selectedRepoName,
   onSelectRepo,
+  onRequestDeleteRepo,
+  deletingRepoName,
   onIndex,
   onNewChat,
   sessions,
@@ -270,6 +317,17 @@ export function Sidebar({
   const showSkeleton = isLoadingRepositories && repositories.length === 0;
   const showEmpty = !showSkeleton && repositories.length === 0 && !loadError;
   const showLoadError = !showSkeleton && repositories.length === 0 && loadError !== null;
+  const desktopCollapsed = isDesktop && collapsed;
+
+  const handleResizeKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onResizeBy(-16);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onResizeBy(16);
+    }
+  };
 
   return (
     <>
@@ -286,37 +344,63 @@ export function Sidebar({
       <aside
         id="app-sidebar"
         aria-label="Repositories and chat history"
+        aria-hidden={desktopCollapsed ? true : undefined}
+        inert={desktopCollapsed ? true : undefined}
+        style={isDesktop ? { width: collapsed ? 0 : width } : undefined}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex h-full w-[86vw] max-w-[330px] flex-col border-r border-slate-200 bg-slate-50/95 backdrop-blur-xl transition-[transform,visibility] duration-300 ease-out lg:visible lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:bg-slate-50/80 lg:shadow-none dark:border-zinc-800/80 dark:bg-zinc-950/95 dark:lg:bg-zinc-950/70",
-          isOpen
-            ? "visible translate-x-0 shadow-2xl shadow-black/20 dark:shadow-black/60"
-            : "invisible -translate-x-full",
+          "fixed inset-y-0 left-0 z-40 flex h-full w-[86vw] max-w-[330px] flex-col overflow-hidden border-r border-slate-200 bg-slate-50/95 backdrop-blur-xl transition-[transform,visibility,width,opacity] duration-300 ease-out lg:relative lg:z-auto lg:max-w-none lg:shrink-0 lg:bg-slate-50/80 dark:border-zinc-800/80 dark:bg-zinc-950/95 dark:lg:bg-zinc-950/70",
+          isDesktop
+            ? cn(
+                "lg:translate-x-0",
+                collapsed ? "border-r-0 opacity-0 lg:pointer-events-none" : "opacity-100",
+                isResizing && "transition-none",
+              )
+            : isOpen
+              ? "visible translate-x-0 shadow-2xl shadow-black/20 dark:shadow-black/60"
+              : "invisible -translate-x-full",
         )}
       >
-        {/* Brand */}
-        <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4 pb-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Logo />
-            <div className="min-w-0">
-              <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
-                CodeSense <span className="text-indigo-500 dark:text-indigo-400">AI</span>
-              </p>
-              <p className="mt-0.5 truncate text-[11px] leading-tight text-slate-500 dark:text-zinc-500">
-                Context-aware code assistant
-              </p>
+        {/* Fixed-width inner column so content doesn't reflow while the width animates. */}
+        <div
+          className="flex h-full min-h-0 w-full shrink-0 flex-col"
+          style={isDesktop ? { width } : undefined}
+        >
+          {/* Brand */}
+          <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4 pb-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Logo />
+              <div className="min-w-0">
+                <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
+                  CodeSense <span className="text-indigo-500 dark:text-indigo-400">AI</span>
+                </p>
+                <p className="mt-0.5 truncate text-[11px] leading-tight text-slate-500 dark:text-zinc-500">
+                  Context-aware code assistant
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={onCollapse}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 lg:inline-flex dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close sidebar"
+                title="Close sidebar"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close sidebar"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
 
-        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
           {/* Repositories section */}
           <section
             aria-labelledby="repositories-heading"
@@ -402,7 +486,9 @@ export function Sidebar({
                         key={repo.id ?? repo.repoName}
                         repo={repo}
                         isSelected={repo.repoName === selectedRepoName}
+                        isDeleting={deletingRepoName === repo.repoName}
                         onSelect={onSelectRepo}
+                        onDelete={onRequestDeleteRepo}
                       />
                     ))}
                   </ul>
@@ -508,26 +594,58 @@ export function Sidebar({
           </section>
         </div>
 
-        {/* Footer: reserved slot for future GitHub login / user profile */}
-        <div className="shrink-0 border-t border-slate-200 p-3 dark:border-zinc-800/70">
-          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/40">
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-400"
-              aria-hidden="true"
-            >
-              <UserRound className="h-4 w-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-slate-700 dark:text-zinc-300">
-                Guest session
-              </p>
-              <p className="truncate text-[11px] text-slate-500 dark:text-zinc-500">
-                GitHub sign-in &amp; history soon
-              </p>
+          {/* Footer: reserved slot for future GitHub login / user profile */}
+          <div className="shrink-0 border-t border-slate-200 p-3 dark:border-zinc-800/70">
+            <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/40">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-400"
+                aria-hidden="true"
+              >
+                <UserRound className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  Guest session
+                </p>
+                <p className="truncate text-[11px] text-slate-500 dark:text-zinc-500">
+                  GitHub sign-in &amp; history soon
+                </p>
+              </div>
+              <GithubIcon className="h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-600" />
             </div>
-            <GithubIcon className="h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-600" />
           </div>
         </div>
+
+        {/* Desktop resize handle along the right edge */}
+        {isDesktop && !collapsed && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={width}
+            tabIndex={0}
+            title="Drag to resize sidebar"
+            onMouseDown={onResizeStart}
+            onKeyDown={handleResizeKeyDown}
+            className={cn(
+              "absolute inset-y-0 right-0 z-20 hidden w-1.5 cursor-col-resize touch-none items-center justify-center transition-colors duration-150 focus-visible:outline-none lg:flex",
+              "hover:bg-indigo-400/25 focus-visible:bg-indigo-400/25 dark:hover:bg-indigo-400/20 dark:focus-visible:bg-indigo-400/20",
+              isResizing && "bg-indigo-500/30 dark:bg-indigo-400/30",
+            )}
+          >
+            <span
+              className={cn(
+                "h-10 w-0.5 rounded-full transition-colors duration-150",
+                isResizing
+                  ? "bg-indigo-500 dark:bg-indigo-300"
+                  : "bg-slate-300 dark:bg-zinc-700",
+              )}
+              aria-hidden="true"
+            />
+          </div>
+        )}
       </aside>
     </>
   );
