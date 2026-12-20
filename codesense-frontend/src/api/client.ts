@@ -125,7 +125,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     });
   }
 
-  if (response.status === 204) {
+  // 204 No Content (and other empty bodies) have nothing to parse.
+  if (response.status === 204 || response.status === 205) {
     return undefined as T;
   }
 

@@ -24,3 +24,17 @@ export interface ChatResponse {
   /** Markdown string that cites file paths from the indexed repository. */
   answer: string;
 }
+
+export interface ChatSession {
+  chatId: string;
+  repoName: string;
+  title: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessageResponse {
+  role: "user" | "assistant";
+  content: string;
+}

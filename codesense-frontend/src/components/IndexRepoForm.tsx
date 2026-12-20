@@ -90,7 +90,7 @@ export function IndexRepoForm({ onIndex }: IndexRepoFormProps) {
       </label>
 
       <div className="relative">
-        <GithubIcon className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+        <GithubIcon className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-zinc-500" />
         <input
           id="index-repo-url"
           name="githubUrl"
@@ -110,22 +110,22 @@ export function IndexRepoForm({ onIndex }: IndexRepoFormProps) {
             if (successMessage) setSuccessMessage(null);
           }}
           className={cn(
-            "w-full rounded-xl border bg-zinc-900/70 py-2.5 pr-3 pl-9 text-[13px] text-zinc-100 placeholder:text-zinc-600 transition focus:bg-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60",
+            "w-full rounded-xl border bg-white py-2.5 pr-3 pl-9 text-[13px] text-slate-900 placeholder:text-slate-400 transition focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-900/70 dark:text-zinc-100 dark:placeholder:text-zinc-600 dark:focus:bg-zinc-900",
             error
-              ? "border-rose-500/60 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/20"
-              : "border-zinc-800 hover:border-zinc-700 focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20",
+              ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 dark:border-rose-500/60 dark:focus:border-rose-400"
+              : "border-slate-300 hover:border-slate-400 focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-800 dark:hover:border-zinc-700",
           )}
         />
       </div>
 
-      <p id="index-repo-hint" className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
+      <p id="index-repo-hint" className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500">
         Public repositories only. Indexing runs locally and can take up to a minute.
       </p>
 
       <button
         type="submit"
         disabled={isSubmitting}
-        className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-3 py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-indigo-950/40 transition hover:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 disabled:cursor-wait disabled:bg-indigo-500/50 disabled:text-white/80 disabled:shadow-none"
+        className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-3 py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:cursor-wait disabled:bg-indigo-500/50 disabled:text-white/80 disabled:shadow-none dark:shadow-indigo-950/40 dark:focus-visible:ring-offset-zinc-950"
       >
         {isSubmitting ? (
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -139,20 +139,23 @@ export function IndexRepoForm({ onIndex }: IndexRepoFormProps) {
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-in-up mt-2.5 overflow-hidden rounded-xl border border-indigo-500/25 bg-indigo-500/[0.07]"
+          className="animate-fade-in-up mt-2.5 overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50 dark:border-indigo-500/25 dark:bg-indigo-500/[0.07]"
         >
           <div className="flex items-start gap-2.5 px-3 py-2.5">
-            <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-indigo-300" aria-hidden="true" />
+            <Loader2
+              className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-indigo-500 dark:text-indigo-300"
+              aria-hidden="true"
+            />
             <div className="min-w-0 flex-1">
-              <p className="text-xs leading-relaxed font-medium text-indigo-100">
+              <p className="text-xs leading-relaxed font-medium text-indigo-900 dark:text-indigo-100">
                 {phaseMessageFor(elapsedSeconds)}
               </p>
-              <p className="mt-1 text-[11px] text-indigo-200/60">
+              <p className="mt-1 text-[11px] text-indigo-700/70 dark:text-indigo-200/60">
                 {elapsedSeconds > 0 ? `${elapsedSeconds}s elapsed · ` : ""}This can take 10–60 seconds
               </p>
             </div>
           </div>
-          <div className="relative h-1 overflow-hidden bg-indigo-950/60">
+          <div className="relative h-1 overflow-hidden bg-indigo-200/70 dark:bg-indigo-950/60">
             <div className="animate-progress absolute inset-y-0 left-0 w-1/4 rounded-full bg-linear-to-r from-indigo-400 to-emerald-400" />
           </div>
         </div>
@@ -162,9 +165,12 @@ export function IndexRepoForm({ onIndex }: IndexRepoFormProps) {
         <p
           id="index-repo-error"
           role="alert"
-          className="animate-fade-in-up mt-2.5 flex items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-950/40 px-2.5 py-2 text-xs leading-relaxed text-rose-200"
+          className="animate-fade-in-up mt-2.5 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs leading-relaxed text-rose-700 dark:border-rose-500/25 dark:bg-rose-950/40 dark:text-rose-200"
         >
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+          <AlertCircle
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500 dark:text-rose-400"
+            aria-hidden="true"
+          />
           <span className="min-w-0 break-words">{error}</span>
         </p>
       )}
@@ -172,9 +178,12 @@ export function IndexRepoForm({ onIndex }: IndexRepoFormProps) {
       {successMessage && !isSubmitting && !error && (
         <p
           role="status"
-          className="animate-fade-in-up mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-950/30 px-2.5 py-2 text-xs leading-relaxed text-emerald-200"
+          className="animate-fade-in-up mt-2.5 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs leading-relaxed text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-950/30 dark:text-emerald-200"
         >
-          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
+          <CheckCircle2
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400"
+            aria-hidden="true"
+          />
           <span className="min-w-0 break-words">{successMessage}</span>
         </p>
       )}

@@ -1,4 +1,13 @@
-import { BookMarked, FolderGit2, Plus, RefreshCw, UserRound, X } from "lucide-react";
+import {
+  BookMarked,
+  FolderGit2,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useEffect } from "react";
 import { API_BASE_URL } from "../api/client";
 import type { ApiError } from "../api/client";
@@ -6,7 +15,7 @@ import { cn } from "../lib/cn";
 import { formatDateTime, formatRelativeTime } from "../lib/format";
 import { formatRepoSlug } from "../lib/github";
 import { getUnavailableReason, getUnavailableSummary } from "../lib/repository";
-import type { RepositoryInfo } from "../types/api";
+import type { ChatSession, RepositoryInfo } from "../types/api";
 import { GithubIcon } from "./GithubIcon";
 import { IndexRepoForm } from "./IndexRepoForm";
 import { Logo } from "./Logo";
@@ -24,6 +33,15 @@ interface SidebarProps {
   onSelectRepo: (repo: RepositoryInfo) => void;
   onIndex: (githubUrl: string) => Promise<RepositoryInfo>;
   onNewChat: () => void;
+  /** Persisted chats for the selected repository. */
+  sessions: ChatSession[];
+  activeChatId: string;
+  isLoadingSessions: boolean;
+  historyError: ApiError | null;
+  onSelectSession: (chatId: string) => void;
+  onDeleteSession: (chatId: string) => void;
+  onRetryHistory: () => void;
+  onDismissHistoryError: () => void;
 }
 
 function RepositoryRow({
@@ -58,9 +76,9 @@ function RepositoryRow({
         className={cn(
           "group flex w-full items-start gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60",
           isSelected
-            ? "border-indigo-500/40 bg-indigo-500/10 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
+            ? "border-indigo-300 bg-indigo-50 shadow-sm shadow-indigo-100/60 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] dark:shadow-none"
             : isReady
-              ? "border-transparent hover:border-zinc-800 hover:bg-zinc-900/70"
+              ? "border-transparent hover:border-slate-200 hover:bg-white dark:hover:border-zinc-800 dark:hover:bg-zinc-900/70"
               : "cursor-not-allowed border-transparent opacity-65",
         )}
       >
@@ -68,8 +86,8 @@ function RepositoryRow({
           className={cn(
             "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
             isSelected
-              ? "border-indigo-400/30 bg-indigo-500/15 text-indigo-300"
-              : "border-zinc-800 bg-zinc-900 text-zinc-400",
+              ? "border-indigo-200 bg-indigo-100 text-indigo-600 dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              : "border-slate-200 bg-white text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400",
           )}
           aria-hidden="true"
         >
@@ -81,7 +99,11 @@ function RepositoryRow({
             <span
               className={cn(
                 "truncate text-[13px] font-medium",
-                isSelected ? "text-zinc-50" : isReady ? "text-zinc-200" : "text-zinc-400",
+                isSelected
+                  ? "text-indigo-950 dark:text-zinc-50"
+                  : isReady
+                    ? "text-slate-800 dark:text-zinc-200"
+                    : "text-slate-500 dark:text-zinc-400",
               )}
             >
               {repo.repoName}
@@ -89,7 +111,7 @@ function RepositoryRow({
             <StatusBadge status={repo.status} />
           </span>
           <span
-            className="mt-1 block truncate text-[11px] text-zinc-500"
+            className="mt-1 block truncate text-[11px] text-slate-500 dark:text-zinc-500"
             title={isReady && indexedExact ? `Indexed ${indexedExact}` : undefined}
           >
             {isReady
@@ -97,6 +119,69 @@ function RepositoryRow({
               : getUnavailableSummary(repo.status)}
           </span>
         </span>
+      </button>
+    </li>
+  );
+}
+
+function ChatSessionRow({
+  session,
+  isActive,
+  onSelect,
+  onDelete,
+}: {
+  session: ChatSession;
+  isActive: boolean;
+  onSelect: (chatId: string) => void;
+  onDelete: (chatId: string) => void;
+}) {
+  const title = session.title?.trim() || "Untitled chat";
+  const updatedLabel = formatRelativeTime(session.updatedAt);
+
+  return (
+    <li className="group relative">
+      <button
+        type="button"
+        onClick={() => onSelect(session.chatId)}
+        aria-current={isActive ? "true" : undefined}
+        title={title}
+        className={cn(
+          "flex w-full items-start gap-2 rounded-xl border px-2.5 py-2 pr-9 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60",
+          isActive
+            ? "border-indigo-300 bg-indigo-50 text-indigo-950 shadow-sm shadow-indigo-100/60 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-zinc-50 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
+            : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-white hover:text-slate-900 dark:text-zinc-400 dark:hover:border-zinc-800 dark:hover:bg-zinc-900/70 dark:hover:text-zinc-100",
+        )}
+      >
+        <MessageSquare
+          className={cn(
+            "mt-0.5 h-3.5 w-3.5 shrink-0",
+            isActive
+              ? "text-indigo-500 dark:text-indigo-300"
+              : "text-slate-400 dark:text-zinc-600",
+          )}
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-medium">{title}</span>
+          {updatedLabel && (
+            <span className="mt-0.5 block truncate text-[11px] text-slate-400 dark:text-zinc-500">
+              {updatedLabel}
+            </span>
+          )}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(session.chatId);
+        }}
+        aria-label={`Delete chat ${title}`}
+        title="Delete chat"
+        className="absolute top-1/2 right-2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 group-hover:opacity-100 group-focus-within:opacity-100 dark:text-zinc-500 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+      >
+        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </li>
   );
@@ -111,13 +196,34 @@ function RepoListSkeleton() {
       <ul className="space-y-1" aria-hidden="true">
         {[0, 1, 2].map((item) => (
           <li key={item} className="flex animate-pulse items-start gap-2.5 px-2.5 py-2.5">
-            <span className="mt-0.5 h-7 w-7 shrink-0 rounded-lg bg-zinc-800/80" />
+            <span className="mt-0.5 h-7 w-7 shrink-0 rounded-lg bg-slate-200 dark:bg-zinc-800/80" />
             <span className="min-w-0 flex-1 space-y-2">
               <span className="flex items-center justify-between gap-2">
-                <span className="h-3 w-1/2 rounded bg-zinc-800/80" />
-                <span className="h-4 w-12 rounded-full bg-zinc-800/70" />
+                <span className="h-3 w-1/2 rounded bg-slate-200 dark:bg-zinc-800/80" />
+                <span className="h-4 w-12 rounded-full bg-slate-200/80 dark:bg-zinc-800/70" />
               </span>
-              <span className="block h-2.5 w-3/4 rounded bg-zinc-800/60" />
+              <span className="block h-2.5 w-3/4 rounded bg-slate-200/70 dark:bg-zinc-800/60" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ChatListSkeleton() {
+  return (
+    <div>
+      <span className="sr-only" role="status">
+        Loading chat history…
+      </span>
+      <ul className="space-y-1" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <li key={item} className="flex animate-pulse items-start gap-2 px-2.5 py-2">
+            <span className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded bg-slate-200 dark:bg-zinc-800/80" />
+            <span className="min-w-0 flex-1 space-y-1.5">
+              <span className="block h-3 w-4/5 rounded bg-slate-200 dark:bg-zinc-800/80" />
+              <span className="block h-2.5 w-1/3 rounded bg-slate-200/70 dark:bg-zinc-800/60" />
             </span>
           </li>
         ))}
@@ -127,8 +233,8 @@ function RepoListSkeleton() {
 }
 
 /**
- * Left navigation: brand, "New Chat", "Index Repository" form, repository list
- * with status badges, and a footer slot reserved for GitHub login / profile.
+ * Left navigation: brand, repositories (indexing form + repo list with status
+ * badges), and persisted chat history for the selected repository.
  * Fixed on desktop, collapsible off-canvas drawer on smaller screens.
  */
 export function Sidebar({
@@ -142,6 +248,14 @@ export function Sidebar({
   onSelectRepo,
   onIndex,
   onNewChat,
+  sessions,
+  activeChatId,
+  isLoadingSessions,
+  historyError,
+  onSelectSession,
+  onDeleteSession,
+  onRetryHistory,
+  onDismissHistoryError,
 }: SidebarProps) {
   // Close the mobile drawer with Escape.
   useEffect(() => {
@@ -171,25 +285,23 @@ export function Sidebar({
 
       <aside
         id="app-sidebar"
-        aria-label="Repositories and chat controls"
+        aria-label="Repositories and chat history"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex h-full w-[86vw] max-w-[330px] flex-col border-r border-zinc-800/80 bg-zinc-950/95 backdrop-blur-xl transition-[transform,visibility] duration-300 ease-out lg:visible lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:bg-zinc-950/70 lg:shadow-none",
-          isOpen ? "visible translate-x-0 shadow-2xl shadow-black/60" : "invisible -translate-x-full",
+          "fixed inset-y-0 left-0 z-40 flex h-full w-[86vw] max-w-[330px] flex-col border-r border-slate-200 bg-slate-50/95 backdrop-blur-xl transition-[transform,visibility] duration-300 ease-out lg:visible lg:static lg:z-auto lg:w-80 lg:max-w-none lg:shrink-0 lg:translate-x-0 lg:bg-slate-50/80 lg:shadow-none dark:border-zinc-800/80 dark:bg-zinc-950/95 dark:lg:bg-zinc-950/70",
+          isOpen
+            ? "visible translate-x-0 shadow-2xl shadow-black/20 dark:shadow-black/60"
+            : "invisible -translate-x-full",
         )}
       >
-        {/* Scrollable middle: brand, new chat, indexing form, repositories.
-            Keeping this as one scroll region means the repository list stays
-            usable even on short landscape / mobile-keyboard viewports. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         {/* Brand */}
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4 pb-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo />
             <div className="min-w-0">
-              <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-zinc-50">
-                CodeSense <span className="text-indigo-400">AI</span>
+              <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
+                CodeSense <span className="text-indigo-500 dark:text-indigo-400">AI</span>
               </p>
-              <p className="mt-0.5 truncate text-[11px] leading-tight text-zinc-500">
+              <p className="mt-0.5 truncate text-[11px] leading-tight text-slate-500 dark:text-zinc-500">
                 Context-aware code assistant
               </p>
             </div>
@@ -198,124 +310,222 @@ export function Sidebar({
             type="button"
             onClick={onClose}
             aria-label="Close sidebar"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 lg:hidden"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 lg:hidden dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* New chat + indexing form */}
-        <div className="shrink-0 space-y-3 border-b border-zinc-800/70 px-4 pt-1 pb-4">
-          <button
-            type="button"
-            onClick={onNewChat}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2.5 text-[13px] font-medium text-zinc-200 transition hover:border-indigo-500/40 hover:bg-indigo-500/10 hover:text-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60"
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Repositories section */}
+          <section
+            aria-labelledby="repositories-heading"
+            className="flex min-h-0 flex-[3] flex-col border-t border-slate-200 dark:border-zinc-800/70"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New Chat
-          </button>
+            <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
+              <h2
+                id="repositories-heading"
+                className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-zinc-500"
+              >
+                Repositories
+                {repositories.length > 0 && (
+                  <span className="rounded-full border border-slate-200 bg-white px-1.5 py-px font-mono text-[10px] tracking-normal text-slate-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                    {repositories.length}
+                  </span>
+                )}
+              </h2>
+              <button
+                type="button"
+                onClick={onRetryLoad}
+                disabled={isLoadingRepositories}
+                aria-label="Refresh repositories"
+                title="Refresh repositories"
+                className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 disabled:cursor-wait disabled:opacity-70 dark:text-zinc-500 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-200"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", isLoadingRepositories && "animate-spin")}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
 
-          <section aria-labelledby="index-repo-heading">
-            <h2
-              id="index-repo-heading"
-              className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-zinc-500 uppercase"
-            >
-              Index Repository
-            </h2>
-            <IndexRepoForm onIndex={onIndex} />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+              <div className="px-1">
+                <h3 className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-zinc-500">
+                  Index Repository
+                </h3>
+                <IndexRepoForm onIndex={onIndex} />
+              </div>
+
+              <div className="mt-3">
+                {showSkeleton && <RepoListSkeleton />}
+
+                {showLoadError && (
+                  <div className="rounded-xl border border-dashed border-rose-300 bg-rose-50 px-3 py-4 text-center dark:border-rose-500/25 dark:bg-rose-950/25">
+                    <p className="text-xs font-medium text-rose-800 dark:text-rose-100">
+                      Couldn't load repositories
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed break-words text-rose-600 dark:text-rose-200/60">
+                      Check that the backend is running at{" "}
+                      <span className="font-mono break-all">{API_BASE_URL}</span>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onRetryLoad}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-100 dark:hover:bg-rose-500/20"
+                    >
+                      <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                      Try again
+                    </button>
+                  </div>
+                )}
+
+                {showEmpty && (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-5 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
+                    <BookMarked
+                      className="mx-auto h-5 w-5 text-slate-400 dark:text-zinc-600"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-2 text-xs font-medium text-slate-700 dark:text-zinc-300">
+                      No repositories yet
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500">
+                      Paste a public GitHub URL above to index your first repository.
+                    </p>
+                  </div>
+                )}
+
+                {repositories.length > 0 && (
+                  <ul role="list" className="space-y-1">
+                    {repositories.map((repo) => (
+                      <RepositoryRow
+                        key={repo.id ?? repo.repoName}
+                        repo={repo}
+                        isSelected={repo.repoName === selectedRepoName}
+                        onSelect={onSelectRepo}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Chat history section */}
+          <section
+            aria-labelledby="chat-history-heading"
+            className="flex min-h-0 flex-[2] flex-col border-t border-slate-200 dark:border-zinc-800/70"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
+              <h2
+                id="chat-history-heading"
+                className="text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-zinc-500"
+              >
+                Chats
+              </h2>
+              <button
+                type="button"
+                onClick={onNewChat}
+                title="Start a new chat"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:border-indigo-500/40 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-100"
+              >
+                <Plus className="h-3 w-3" aria-hidden="true" />
+                New Chat
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+              {historyError && (
+                <div className="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] dark:border-rose-500/25 dark:bg-rose-950/30">
+                  <p className="font-medium text-rose-800 dark:text-rose-100">
+                    Couldn't load chat history
+                  </p>
+                  <p className="mt-0.5 leading-relaxed break-words text-rose-600 dark:text-rose-200/70">
+                    {historyError.message}
+                  </p>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={onRetryHistory}
+                      className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2 py-0.5 font-medium text-rose-700 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-100 dark:hover:bg-rose-500/20"
+                    >
+                      <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
+                      Retry
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onDismissHistoryError}
+                      className="rounded-md px-2 py-0.5 text-rose-600 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60 dark:text-rose-200/70 dark:hover:bg-rose-500/10"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!selectedRepoName ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-5 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
+                  <MessageSquare
+                    className="mx-auto h-5 w-5 text-slate-400 dark:text-zinc-600"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-2 text-xs font-medium text-slate-700 dark:text-zinc-300">
+                    No repository selected
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500">
+                    Select a READY repository to see its saved chats.
+                  </p>
+                </div>
+              ) : isLoadingSessions ? (
+                <ChatListSkeleton />
+              ) : sessions.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white px-3 py-5 text-center dark:border-zinc-800 dark:bg-zinc-900/30">
+                  <MessageSquare
+                    className="mx-auto h-5 w-5 text-slate-400 dark:text-zinc-600"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-2 text-xs font-medium text-slate-700 dark:text-zinc-300">
+                    No saved chats yet
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500">
+                    Ask a question to start a conversation for this repository.
+                  </p>
+                </div>
+              ) : (
+                <ul role="list" className="space-y-1">
+                  {sessions.map((session) => (
+                    <ChatSessionRow
+                      key={session.chatId}
+                      session={session}
+                      isActive={session.chatId === activeChatId}
+                      onSelect={onSelectSession}
+                      onDelete={onDeleteSession}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
           </section>
         </div>
 
-        {/* Repository list */}
-        <section aria-labelledby="repositories-heading" className="px-3 pt-3 pb-3">
-          <div className="flex items-center justify-between gap-2 px-1 pb-2">
-            <h2
-              id="repositories-heading"
-              className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.14em] text-zinc-500 uppercase"
-            >
-              Repositories
-              {repositories.length > 0 && (
-                <span className="rounded-full border border-zinc-800 bg-zinc-900 px-1.5 py-px font-mono text-[10px] tracking-normal text-zinc-400">
-                  {repositories.length}
-                </span>
-              )}
-            </h2>
-            <button
-              type="button"
-              onClick={onRetryLoad}
-              disabled={isLoadingRepositories}
-              aria-label="Refresh repositories"
-              title="Refresh repositories"
-              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-800/80 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 disabled:cursor-wait disabled:opacity-70"
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", isLoadingRepositories && "animate-spin")}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-
-          <div className="pr-0.5">
-            {showSkeleton && <RepoListSkeleton />}
-
-            {showLoadError && (
-              <div className="rounded-xl border border-dashed border-rose-500/25 bg-rose-950/25 px-3 py-4 text-center">
-                <p className="text-xs font-medium text-rose-100">Couldn't load repositories</p>
-                <p className="mt-1 text-[11px] leading-relaxed break-words text-rose-200/60">
-                  Check that the backend is running at{" "}
-                  <span className="font-mono break-all">{API_BASE_URL}</span>.
-                </p>
-                <button
-                  type="button"
-                  onClick={onRetryLoad}
-                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-100 transition hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60"
-                >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  Try again
-                </button>
-              </div>
-            )}
-
-            {showEmpty && (
-              <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 px-3 py-5 text-center">
-                <BookMarked className="mx-auto h-5 w-5 text-zinc-600" aria-hidden="true" />
-                <p className="mt-2 text-xs font-medium text-zinc-300">No repositories yet</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                  Paste a public GitHub URL above to index your first repository.
-                </p>
-              </div>
-            )}
-
-            {repositories.length > 0 && (
-              <ul role="list" className="space-y-1">
-                {repositories.map((repo) => (
-                  <RepositoryRow
-                    key={repo.id ?? repo.repoName}
-                    repo={repo}
-                    isSelected={repo.repoName === selectedRepoName}
-                    onSelect={onSelectRepo}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </section>
-        </div>
-
         {/* Footer: reserved slot for future GitHub login / user profile */}
-        <div className="shrink-0 border-t border-zinc-800/70 p-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-zinc-800 bg-zinc-900/40 px-3 py-2.5">
+        <div className="shrink-0 border-t border-slate-200 p-3 dark:border-zinc-800/70">
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/40">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-800/80 text-zinc-400"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-400"
               aria-hidden="true"
             >
               <UserRound className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium text-zinc-300">Guest session</p>
-              <p className="truncate text-[11px] text-zinc-500">GitHub sign-in &amp; history soon</p>
+              <p className="truncate text-xs font-medium text-slate-700 dark:text-zinc-300">
+                Guest session
+              </p>
+              <p className="truncate text-[11px] text-slate-500 dark:text-zinc-500">
+                GitHub sign-in &amp; history soon
+              </p>
             </div>
-            <GithubIcon className="h-4 w-4 shrink-0 text-zinc-600" />
+            <GithubIcon className="h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-600" />
           </div>
         </div>
       </aside>

@@ -10,17 +10,20 @@ interface StatusBadgeProps {
 const STATUS_STYLES: Record<RepositoryStatus, { label: string; className: string; description: string }> = {
   READY: {
     label: "READY",
-    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    className:
+      "border-emerald-500/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300",
     description: "Indexed and ready to chat with",
   },
   INDEXING: {
     label: "INDEXING",
-    className: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+    className:
+      "border-amber-500/30 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300",
     description: "Indexing in progress",
   },
   FAILED: {
     label: "FAILED",
-    className: "border-rose-500/30 bg-rose-500/10 text-rose-300",
+    className:
+      "border-rose-500/30 bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300",
     description: "Indexing failed",
   },
 };

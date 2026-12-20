@@ -152,7 +152,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   const label = formatLanguageLabel(normalizedLanguage);
 
   return (
-    <div className="my-4 overflow-hidden rounded-xl border border-zinc-800 bg-[#0b0b0f] shadow-lg shadow-black/25">
+    <div className="my-4 overflow-hidden rounded-xl border border-zinc-800 bg-[#0b0b0f] shadow-lg shadow-slate-900/10 dark:shadow-black/25">
       <div className="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900/80 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/80" aria-hidden="true" />

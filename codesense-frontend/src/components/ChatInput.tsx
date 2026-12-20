@@ -93,10 +93,10 @@ export function ChatInput({
         <form
           onSubmit={handleSubmit}
           className={cn(
-            "rounded-2xl border bg-zinc-900/80 shadow-2xl shadow-black/40 backdrop-blur transition-colors",
+            "rounded-2xl border bg-white shadow-xl shadow-slate-200/70 backdrop-blur transition-colors dark:bg-zinc-900/80 dark:shadow-2xl dark:shadow-black/40",
             disabled
-              ? "border-zinc-800/80"
-              : "border-zinc-700/80 focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/15",
+              ? "border-slate-200 dark:border-zinc-800/80"
+              : "border-slate-300 focus-within:border-indigo-500/60 focus-within:ring-2 focus-within:ring-indigo-500/15 dark:border-zinc-700/80",
           )}
         >
           <div className="flex items-end gap-2 p-2 pl-3.5 sm:pl-4">
@@ -115,7 +115,7 @@ export function ChatInput({
               title={!canChat ? (unavailableReason ?? DEFAULT_UNAVAILABLE_REASON) : undefined}
               autoComplete="off"
               spellCheck
-              className="max-h-[200px] min-h-[44px] w-full flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-6 text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed disabled:text-zinc-500"
+              className="max-h-[200px] min-h-[44px] w-full flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:disabled:text-zinc-500"
             />
 
             <button
@@ -124,10 +124,10 @@ export function ChatInput({
               aria-label={isSending ? "Waiting for CodeSense to respond" : "Send message"}
               title={isSending ? "Waiting for response…" : "Send message (Enter)"}
               className={cn(
-                "mb-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900",
+                "mb-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-900",
                 isSending
                   ? "cursor-wait bg-indigo-500/60 text-white"
-                  : "bg-indigo-500 text-white shadow-lg shadow-indigo-950/40 hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-600 disabled:shadow-none",
+                  : "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none dark:shadow-indigo-950/40 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600",
               )}
             >
               {isSending ? (
@@ -139,9 +139,9 @@ export function ChatInput({
           </div>
         </form>
 
-        <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] text-zinc-500">
+        <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] text-slate-500 dark:text-zinc-500">
           {!canChat ? (
-            <span className="flex min-w-0 items-center gap-1.5 text-amber-300/80">
+            <span className="flex min-w-0 items-center gap-1.5 text-amber-700 dark:text-amber-300/80">
               <Info className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span className="truncate">{unavailableReason ?? DEFAULT_UNAVAILABLE_REASON}</span>
             </span>

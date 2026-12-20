@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans:
@@ -46,6 +47,14 @@
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
   html,
   body,
   #root {
@@ -53,7 +62,7 @@
   }
 
   body {
-    @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
+    @apply bg-white font-sans text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
     text-rendering: optimizeLegibility;
   }
 
@@ -63,12 +72,21 @@
   }
 
   ::selection {
+    background-color: rgb(99 102 241 / 0.22);
+    color: #1e1b4b;
+  }
+
+  html.dark ::selection {
     background-color: rgb(99 102 241 / 0.35);
     color: #fff;
   }
 
   * {
     scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  html.dark * {
     scrollbar-color: #3f3f46 transparent;
   }
 
@@ -82,13 +100,21 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: #3f3f46;
+    background-color: #cbd5e1;
     border: 2px solid transparent;
     border-radius: 9999px;
     background-clip: content-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: #3f3f46;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb:hover {
     background-color: #52525b;
   }
 
@@ -100,7 +126,7 @@
 @layer components {
   /* ---------- Markdown typography (MarkdownRenderer) ---------- */
   .markdown-body {
-    @apply text-[15px] leading-7 text-zinc-200;
+    @apply text-[15px] leading-7 text-slate-700 dark:text-zinc-200;
     overflow-wrap: break-word;
   }
 
@@ -117,29 +143,29 @@
   }
 
   .markdown-body h1 {
-    @apply mt-6 mb-3 text-xl font-semibold tracking-tight text-zinc-50;
+    @apply mt-6 mb-3 text-xl font-semibold tracking-tight text-slate-900 dark:text-zinc-50;
   }
 
   .markdown-body h2 {
-    @apply mt-6 mb-3 text-lg font-semibold tracking-tight text-zinc-50;
+    @apply mt-6 mb-3 text-lg font-semibold tracking-tight text-slate-900 dark:text-zinc-50;
   }
 
   .markdown-body h3 {
-    @apply mt-5 mb-2 text-base font-semibold text-zinc-100;
+    @apply mt-5 mb-2 text-base font-semibold text-slate-900 dark:text-zinc-100;
   }
 
   .markdown-body h4,
   .markdown-body h5,
   .markdown-body h6 {
-    @apply mt-4 mb-2 text-sm font-semibold text-zinc-100;
+    @apply mt-4 mb-2 text-sm font-semibold text-slate-900 dark:text-zinc-100;
   }
 
   .markdown-body ul {
-    @apply my-3 list-disc space-y-1.5 pl-5 marker:text-zinc-500;
+    @apply my-3 list-disc space-y-1.5 pl-5 marker:text-slate-400 dark:marker:text-zinc-500;
   }
 
   .markdown-body ol {
-    @apply my-3 list-decimal space-y-1.5 pl-5 marker:text-zinc-500;
+    @apply my-3 list-decimal space-y-1.5 pl-5 marker:text-slate-400 dark:marker:text-zinc-500;
   }
 
   .markdown-body li > p {
@@ -160,7 +186,7 @@
   }
 
   .markdown-body strong {
-    @apply font-semibold text-zinc-50;
+    @apply font-semibold text-slate-900 dark:text-zinc-50;
   }
 
   .markdown-body em {
@@ -168,15 +194,15 @@
   }
 
   .markdown-body del {
-    @apply text-zinc-400 line-through;
+    @apply text-slate-500 line-through dark:text-zinc-400;
   }
 
   .markdown-body a {
-    @apply font-medium text-indigo-300 underline decoration-indigo-400/40 underline-offset-2 transition hover:text-indigo-200 hover:decoration-indigo-300;
+    @apply font-medium text-indigo-600 underline decoration-indigo-500/40 underline-offset-2 transition hover:text-indigo-500 hover:decoration-indigo-500 dark:text-indigo-300 dark:decoration-indigo-400/40 dark:hover:text-indigo-200 dark:hover:decoration-indigo-300;
   }
 
   .markdown-body blockquote {
-    @apply my-4 rounded-r-lg border-l-2 border-indigo-500/60 bg-zinc-900/50 py-2 pr-3 pl-4 text-zinc-300 italic;
+    @apply my-4 rounded-r-lg border-l-2 border-indigo-500/60 bg-slate-50 py-2 pr-3 pl-4 text-slate-600 italic dark:bg-zinc-900/50 dark:text-zinc-300;
   }
 
   .markdown-body blockquote > :first-child {
@@ -188,22 +214,22 @@
   }
 
   .markdown-body hr {
-    @apply my-6 border-zinc-800;
+    @apply my-6 border-slate-200 dark:border-zinc-800;
   }
 
   .markdown-body img {
-    @apply my-4 max-w-full rounded-lg border border-zinc-800;
+    @apply my-4 max-w-full rounded-lg border border-slate-200 dark:border-zinc-800;
   }
 
   /* Inline code pills (file path citations, symbol names, …) */
   .markdown-inline-code {
-    @apply rounded-md border border-zinc-700/60 bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[0.82em] font-medium text-indigo-200;
+    @apply rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[0.82em] font-medium text-indigo-700 dark:border-zinc-700/60 dark:bg-zinc-800/80 dark:text-indigo-200;
     overflow-wrap: anywhere;
   }
 
   /* GFM tables */
   .markdown-table-wrap {
-    @apply my-4 overflow-x-auto rounded-xl border border-zinc-800;
+    @apply my-4 overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800;
   }
 
   .markdown-body table {
@@ -211,15 +237,15 @@
   }
 
   .markdown-body thead {
-    @apply bg-zinc-900/80;
+    @apply bg-slate-50 dark:bg-zinc-900/80;
   }
 
   .markdown-body th {
-    @apply border-b border-zinc-800 px-3.5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap text-zinc-300;
+    @apply border-b border-slate-200 px-3.5 py-2.5 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-600 dark:border-zinc-800 dark:text-zinc-300;
   }
 
   .markdown-body td {
-    @apply border-b border-zinc-800/70 px-3.5 py-2.5 align-top text-zinc-300;
+    @apply border-b border-slate-200/80 px-3.5 py-2.5 align-top text-slate-700 dark:border-zinc-800/70 dark:text-zinc-300;
   }
 
   .markdown-body tbody tr:last-child td {
@@ -227,7 +253,7 @@
   }
 
   .markdown-body tbody tr:hover {
-    @apply bg-zinc-900/40;
+    @apply bg-slate-50 dark:bg-zinc-900/40;
   }
 
   .code-scroll {

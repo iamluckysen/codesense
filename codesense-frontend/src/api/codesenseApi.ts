@@ -1,5 +1,13 @@
 import { apiRequest } from "./client";
-import type { ChatResponse, IndexRepoRequest, RepositoryInfo } from "../types/api";
+import type {
+  ChatMessageResponse,
+  ChatResponse,
+  ChatSession,
+  IndexRepoRequest,
+  RepositoryInfo,
+} from "../types/api";
+
+export type { ChatMessageResponse, ChatSession };
 
 /**
  * Service layer for the CodeSense backend.
@@ -46,10 +54,25 @@ export function sendChatMessage(
   });
 }
 
-/*
- * Future endpoints plug in here without touching UI components, e.g.:
- *   deleteRepository(repoName) -> DELETE /api/repos/{repoName}
- *   reindexRepository(repoName) -> POST /api/repos/{repoName}/reindex
- *   getChatHistory(chatId) -> GET /api/chats/{chatId}/messages
- *   getCurrentUser() -> GET /api/auth/me
- */
+/** GET /api/chat/sessions?repoName= — persisted chat sessions, newest first. */
+export function getChatSessions(repoName: string): Promise<ChatSession[]> {
+  return apiRequest<ChatSession[]>(
+    `/api/chat/sessions?repoName=${encodeURIComponent(repoName)}`,
+    { method: "GET" },
+  );
+}
+
+/** GET /api/chat/sessions/{chatId}/messages — full conversation history. */
+export function getSessionMessages(chatId: string): Promise<ChatMessageResponse[]> {
+  return apiRequest<ChatMessageResponse[]>(
+    `/api/chat/sessions/${encodeURIComponent(chatId)}/messages`,
+    { method: "GET" },
+  );
+}
+
+/** DELETE /api/chat/sessions/{chatId} — removes a saved session and its messages. */
+export function deleteChatSession(chatId: string): Promise<void> {
+  return apiRequest<void>(`/api/chat/sessions/${encodeURIComponent(chatId)}`, {
+    method: "DELETE",
+  }).then(() => undefined);
+}

@@ -7,11 +7,13 @@ import { MessageList } from "./components/MessageList";
 import { Sidebar } from "./components/Sidebar";
 import { useChatSession } from "./hooks/useChatSession";
 import { useRepositories } from "./hooks/useRepositories";
+import { useTheme } from "./hooks/useTheme";
 import { getUnavailableReason } from "./lib/repository";
 import type { RepositoryInfo } from "./types/api";
 
 export default function App() {
   const { repositories, isLoading, loadError, refresh, dismissLoadError } = useRepositories();
+  const { theme, toggleTheme } = useTheme();
   const [selectedRepoName, setSelectedRepoName] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -45,6 +47,14 @@ export default function App() {
     retryLastMessage,
     startNewChat,
     dismissError,
+    sessions,
+    isLoadingSessions,
+    isLoadingMessages,
+    historyError,
+    selectSession,
+    deleteSession,
+    dismissHistoryError,
+    reloadHistory,
   } = useChatSession(activeRepoName);
 
   const openSidebar = useCallback(() => setSidebarOpen(true), []);
@@ -60,6 +70,25 @@ export default function App() {
     startNewChat();
     setSidebarOpen(false);
   }, [startNewChat]);
+
+  const handleSelectSession = useCallback(
+    (sessionChatId: string) => {
+      selectSession(sessionChatId);
+      setSidebarOpen(false);
+    },
+    [selectSession],
+  );
+
+  const handleDeleteSession = useCallback(
+    (sessionChatId: string) => {
+      void deleteSession(sessionChatId);
+    },
+    [deleteSession],
+  );
+
+  const handleRetryHistory = useCallback(() => {
+    reloadHistory();
+  }, [reloadHistory]);
 
   const handleIndexRepository = useCallback(
     async (githubUrl: string): Promise<RepositoryInfo> => {
@@ -113,9 +142,10 @@ export default function App() {
   const isBackendOffline = loadError !== null && repositories.length === 0;
   const showChatBanner = chatError !== null;
   const showLoadBanner = loadError !== null;
+  const isLoadingHistory = isLoadingSessions || isLoadingMessages;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-screen w-full overflow-hidden bg-white text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       <Sidebar
         isOpen={sidebarOpen}
         onClose={closeSidebar}
@@ -127,12 +157,22 @@ export default function App() {
         onSelectRepo={handleSelectRepo}
         onIndex={handleIndexRepository}
         onNewChat={handleNewChat}
+        sessions={sessions}
+        activeChatId={chatId}
+        isLoadingSessions={isLoadingSessions}
+        historyError={historyError}
+        onSelectSession={handleSelectSession}
+        onDeleteSession={handleDeleteSession}
+        onRetryHistory={handleRetryHistory}
+        onDismissHistoryError={dismissHistoryError}
       />
 
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-zinc-950 bg-[radial-gradient(ellipse_65%_45%_at_50%_0%,rgba(99,102,241,0.10),transparent_70%)]">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-white bg-[radial-gradient(ellipse_65%_45%_at_50%_0%,rgba(99,102,241,0.07),transparent_70%)] dark:bg-zinc-950 dark:bg-[radial-gradient(ellipse_65%_45%_at_50%_0%,rgba(99,102,241,0.10),transparent_70%)]">
         <ChatHeader
           repository={activeRepository}
           chatId={chatId}
+          theme={theme}
+          onToggleTheme={toggleTheme}
           onOpenSidebar={openSidebar}
           onNewChat={handleNewChat}
         />
@@ -163,6 +203,7 @@ export default function App() {
         <MessageList
           messages={messages}
           isSending={isSending}
+          isLoadingHistory={isLoadingHistory}
           activeRepository={activeRepository}
           repositoryCount={repositories.length}
           isLoadingRepositories={isLoading}
