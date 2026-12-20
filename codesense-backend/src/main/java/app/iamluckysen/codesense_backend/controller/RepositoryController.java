@@ -1,6 +1,7 @@
 package app.iamluckysen.codesense_backend.controller;
 
 import app.iamluckysen.codesense_backend.dto.IndexRepoRequest;
+import app.iamluckysen.codesense_backend.dto.LocalIndexRequest;
 import app.iamluckysen.codesense_backend.entity.RepositoryInfo;
 import app.iamluckysen.codesense_backend.repository.RepositoryInfoRepository;
 import app.iamluckysen.codesense_backend.service.IndexingService;
@@ -32,5 +33,13 @@ public class RepositoryController {
     public ResponseEntity<Void> deleteRepository(@PathVariable String repoName) {
         indexingService.deleteRepository(repoName);
         return ResponseEntity.noContent().build();
+    }
+    @PostMapping("/index-local")
+    public ResponseEntity<RepositoryInfo> indexLocalRepository(@RequestBody LocalIndexRequest request) {
+        RepositoryInfo info = indexingService.indexLocalRepository(
+                request.localPath(),
+                request.repoName()
+        );
+        return ResponseEntity.ok(info);
     }
 }
