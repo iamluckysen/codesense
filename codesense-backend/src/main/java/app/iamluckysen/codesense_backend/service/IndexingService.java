@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 
 @Service
 @Slf4j
@@ -49,15 +50,13 @@ public class IndexingService {
         String repoName = ownerAndRepo[1];
 
         Optional<RepositoryInfo> existing = repositoryInfoRepository.findByRepoName(repoName);
-        if (existing.isPresent() && existing.get().getStatus() == RepositoryStatus.READY) {
-            log.info("Repository '{}' is already indexed.", repoName);
-            return existing.get();
-        }
+        boolean isReindex = existing.isPresent();
 
         RepositoryInfo repoInfo = existing.orElseGet(() -> RepositoryInfo.builder()
                 .repoName(repoName)
                 .githubUrl(githubUrl)
                 .build());
+        repoInfo.setGithubUrl(githubUrl);
         repoInfo.setStatus(RepositoryStatus.INDEXING);
         repoInfo.setIndexedAt(LocalDateTime.now());
         repoInfo = repositoryInfoRepository.save(repoInfo);
