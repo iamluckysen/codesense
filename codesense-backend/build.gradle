@@ -47,6 +47,8 @@ dependencies {
 
 	// 8. Conversation Memory via Spring AI 2.1 Session API (non-deprecated)
 	implementation 'org.springframework.ai:spring-ai-session-advisor'
+
+	implementation 'org.springframework.ai:spring-ai-starter-model-session-jdbc'
 }
 
 dependencyManagement {

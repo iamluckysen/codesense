@@ -22,12 +22,7 @@ import java.util.List;
 @Configuration
 public class AiModelConfig {
 
-    @Bean
-    public SessionService sessionService() {
-        return DefaultSessionService.builder()
-                .sessionRepository(InMemorySessionRepository.builder().build())
-                .build();
-    }
+
 
     @Bean
     public ChatClient chatClient(ChatClient.Builder builder, SessionService sessionService) {
