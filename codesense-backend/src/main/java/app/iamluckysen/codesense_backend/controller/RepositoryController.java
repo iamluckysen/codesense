@@ -28,4 +28,9 @@ public class RepositoryController {
     public ResponseEntity<List<RepositoryInfo>> getAllRepositories() {
         return ResponseEntity.ok(repositoryInfoRepository.findAll());
     }
+    @DeleteMapping("/{repoName}")
+    public ResponseEntity<Void> deleteRepository(@PathVariable String repoName) {
+        indexingService.deleteRepository(repoName);
+        return ResponseEntity.noContent().build();
+    }
 }

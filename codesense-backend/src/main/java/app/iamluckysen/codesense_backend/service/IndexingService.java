@@ -1,13 +1,17 @@
 package app.iamluckysen.codesense_backend.service;
 
+import app.iamluckysen.codesense_backend.entity.ChatSession;
 import app.iamluckysen.codesense_backend.entity.RepositoryInfo;
 import app.iamluckysen.codesense_backend.entity.RepositoryStatus;
+import app.iamluckysen.codesense_backend.repository.ChatSessionRepository;
 import app.iamluckysen.codesense_backend.repository.RepositoryInfoRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.session.SessionService;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
@@ -21,6 +25,7 @@ import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Slf4j
@@ -29,6 +34,8 @@ public class IndexingService {
 
     private final RepositoryInfoRepository repositoryInfoRepository;
     private final VectorStore vectorStore;
+    private final ChatSessionRepository chatSessionRepository;
+    private final SessionService sessionService;
 
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
@@ -176,5 +183,26 @@ public class IndexingService {
             );
         }
         return new String[]{parts[0], parts[1]};
+    }
+
+    public void deleteRepository(String repoName) {
+        RepositoryInfo repoInfo = repositoryInfoRepository.findByRepoName(repoName)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Repository not found: " + repoName));
+
+        log.info("Deleting vector chunks for repository '{}'...", repoName);
+        FilterExpressionBuilder filterBuilder = new FilterExpressionBuilder();
+        vectorStore.delete(filterBuilder.eq("repo_name", repoName).build());
+
+        List<ChatSession> sessions = chatSessionRepository.findByRepoNameOrderByUpdatedAtDesc(repoName);
+        for (ChatSession session : sessions) {
+            sessionService.delete(session.getChatId());
+        }
+        chatSessionRepository.deleteAll(sessions);
+        log.info("Deleted {} chat session(s) for repository '{}'", sessions.size(), repoName);
+
+
+        repositoryInfoRepository.delete(repoInfo);
+        log.info("Repository '{}' deleted successfully.", repoName);
     }
 }
