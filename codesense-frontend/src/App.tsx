@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { indexRepository } from "./api/codesenseApi";
+import { indexLocalRepository, indexRepository } from "./api/codesenseApi";
 import { ChatHeader } from "./components/ChatHeader";
 import { ChatInput } from "./components/ChatInput";
 import { DeleteRepoModal } from "./components/DeleteRepoModal";
@@ -178,6 +178,24 @@ export default function App() {
     [refresh],
   );
 
+  const handleIndexLocalRepository = useCallback(
+    async (localPath: string, repoName?: string): Promise<RepositoryInfo> => {
+      try {
+        const repo = await indexLocalRepository(localPath, repoName);
+        await refresh();
+        setSelectedRepoName(repo.repoName);
+        setSidebarOpen(false);
+        return repo;
+      } catch (error) {
+        // Mirror the GitHub flow: refresh so failed attempts show up, then
+        // rethrow for the form's inline error message.
+        void refresh();
+        throw error;
+      }
+    },
+    [refresh],
+  );
+
   const handleSend = useCallback(
     (message: string) => {
       void sendMessage(message);
@@ -236,6 +254,7 @@ export default function App() {
         onRequestDeleteRepo={handleRequestDeleteRepo}
         deletingRepoName={deletingRepoName}
         onIndex={handleIndexRepository}
+        onIndexLocal={handleIndexLocalRepository}
         onNewChat={handleNewChat}
         sessions={sessions}
         activeChatId={chatId}

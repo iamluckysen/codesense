@@ -18,6 +18,11 @@ export interface IndexRepoRequest {
   githubUrl: string;
 }
 
+export interface IndexLocalRepoRequest {
+  localPath: string;
+  repoName: string;
+}
+
 export interface ChatResponse {
   repoName: string;
   chatId: string;

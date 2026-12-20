@@ -1,5 +1,6 @@
 import {
   BookMarked,
+  Folder,
   FolderGit2,
   Loader2,
   MessageSquare,
@@ -48,6 +49,7 @@ interface SidebarProps {
   onRequestDeleteRepo: (repo: RepositoryInfo) => void;
   deletingRepoName: string | null;
   onIndex: (githubUrl: string) => Promise<RepositoryInfo>;
+  onIndexLocal: (localPath: string, repoName?: string) => Promise<RepositoryInfo>;
   onNewChat: () => void;
   /** Persisted chats for the selected repository. */
   sessions: ChatSession[];
@@ -75,12 +77,15 @@ function RepositoryRow({
 }) {
   const isReady = repo.status === "READY";
   const unavailableReason = getUnavailableReason(repo.status);
-  const slug = formatRepoSlug(repo.githubUrl);
+  const isLocalRepo = repo.githubUrl?.startsWith("local://") ?? false;
+  const localFolderPath = isLocalRepo ? (repo.githubUrl?.replace(/^local:\/\//, "") ?? "") : null;
+  const sourceLabel = localFolderPath ?? formatRepoSlug(repo.githubUrl);
+  const sourceHover = localFolderPath ?? (repo.githubUrl || repo.repoName);
   const indexedRelative = formatRelativeTime(repo.indexedAt);
   const indexedExact = formatDateTime(repo.indexedAt);
 
   const tooltip = isReady
-    ? `${slug}${indexedExact ? ` · indexed ${indexedExact}` : ""}`
+    ? `${sourceHover}${indexedExact ? ` · indexed ${indexedExact}` : ""}`
     : (unavailableReason ?? "Chat is unavailable for this repository.");
 
   return (
@@ -111,7 +116,11 @@ function RepositoryRow({
           )}
           aria-hidden="true"
         >
-          <FolderGit2 className="h-3.5 w-3.5" />
+          {isLocalRepo ? (
+            <Folder className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <FolderGit2 className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
         </span>
 
         <span className="min-w-0 flex-1">
@@ -135,7 +144,7 @@ function RepositoryRow({
             title={isReady && indexedExact ? `Indexed ${indexedExact}` : undefined}
           >
             {isReady
-              ? `${slug}${indexedRelative ? ` · ${indexedRelative}` : ""}`
+              ? `${sourceLabel}${indexedRelative ? ` · ${indexedRelative}` : ""}`
               : getUnavailableSummary(repo.status)}
           </span>
         </span>
@@ -294,6 +303,7 @@ export function Sidebar({
   onRequestDeleteRepo,
   deletingRepoName,
   onIndex,
+  onIndexLocal,
   onNewChat,
   sessions,
   activeChatId,
@@ -438,7 +448,7 @@ export function Sidebar({
                 <h3 className="mb-2 text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase dark:text-zinc-500">
                   Index Repository
                 </h3>
-                <IndexRepoForm onIndex={onIndex} />
+                <IndexRepoForm onIndex={onIndex} onIndexLocal={onIndexLocal} />
               </div>
 
               <div className="mt-3">

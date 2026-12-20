@@ -3,6 +3,7 @@ import type {
   ChatMessageResponse,
   ChatResponse,
   ChatSession,
+  IndexLocalRepoRequest,
   IndexRepoRequest,
   RepositoryInfo,
 } from "../types/api";
@@ -27,6 +28,26 @@ export function indexRepository(githubUrl: string): Promise<RepositoryInfo> {
   const payload: IndexRepoRequest = { githubUrl };
   return apiRequest<RepositoryInfo>("/api/repos/index", {
     method: "POST",
+    body: payload,
+  });
+}
+
+/**
+ * POST /api/repos/index-local — reads, chunks, and embeds a folder on the
+ * backend machine directly. `repoName` is optional; an empty string lets the
+ * backend derive the name from the folder.
+ */
+export function indexLocalRepository(
+  localPath: string,
+  repoName?: string,
+): Promise<RepositoryInfo> {
+  const payload: IndexLocalRepoRequest = {
+    localPath: localPath.trim(),
+    repoName: repoName?.trim() || "",
+  };
+  return apiRequest<RepositoryInfo>("/api/repos/index-local", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: payload,
   });
 }
